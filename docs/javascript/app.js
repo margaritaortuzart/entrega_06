@@ -7,12 +7,105 @@ import {
   SCROLLY_MILESTONES,
   SPORTS_DATA,
 } from './data.js';
+import { ALTAIR_CHARTS } from './altair-charts.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PREFERS_REDUCED_MOTION =
   typeof window !== 'undefined' &&
   window.matchMedia &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+    document.head.appendChild(script);
+  });
+}
+
+async function loadVegaEmbed() {
+  if (!window.vega) await loadScript('https://cdn.jsdelivr.net/npm/vega@6');
+  if (!window.vegaLite) await loadScript('https://cdn.jsdelivr.net/npm/vega-lite@6.4.1');
+  if (!window.vegaEmbed) await loadScript('https://cdn.jsdelivr.net/npm/vega-embed@7');
+  if (typeof window.vegaEmbed !== 'function') {
+    throw new Error('Vega-Embed no está disponible después de cargar sus dependencias.');
+  }
+  return window.vegaEmbed;
+}
+
+function createParisEventsChartSpec() {
+  const spec = JSON.parse(JSON.stringify(ALTAIR_CHARTS.parisEvents));
+  const dataset = spec.datasets[spec.data.name];
+  const labels = {
+    'N°PRUEBAS HOMBRES': 'Masculinas',
+    'N° PRUEBAS MUJERES': 'Femeninas',
+  };
+  const categories = ['Masculinas', 'Femeninas', 'Mixtas'];
+  const colors = ['#0081c8', '#ee334e', '#00a651'];
+
+  dataset.forEach((row) => {
+    row['Pruebas por género'] = labels[row['Pruebas por género']] || row['Pruebas por género'];
+  });
+  dataset.push({ 'Pruebas por género': 'Mixtas', 'Cantidad de pruebas': 20 });
+
+  spec.layer[0].encoding.color = {
+    field: 'Pruebas por género',
+    type: 'nominal',
+    scale: { domain: categories, range: colors },
+    legend: null,
+  };
+  spec.layer.forEach((layer) => {
+    layer.encoding.x.sort = categories;
+    layer.encoding.x.axis = { labelAngle: 0, labelPadding: 8 };
+    layer.encoding.x.title = null;
+    layer.encoding.y.title = null;
+  });
+  spec.title = null;
+  spec.width = 'container';
+  spec.height = 240;
+  spec.$schema = 'https://vega.github.io/schema/vega-lite/v6.4.1.json';
+  spec.autosize = { type: 'fit', contains: 'padding', resize: true };
+  return spec;
+}
+
+function initAltairCharts() {
+  const charts = [
+    { id: 'paris-events-altair-chart', spec: createParisEventsChartSpec() },
+  ]
+    .map((chart) => ({ ...chart, element: document.getElementById(chart.id) }))
+    .filter((chart) => chart.element);
+
+  if (!charts.length) return;
+
+  loadVegaEmbed()
+    .then((vegaEmbed) =>
+      Promise.all(
+        charts.map(({ element, spec }) => {
+          const responsiveSpec = JSON.parse(JSON.stringify(spec));
+          if (responsiveSpec.width !== 'container') responsiveSpec.width = 'container';
+          responsiveSpec.autosize = { type: 'fit', contains: 'padding', resize: true };
+          return vegaEmbed(element, responsiveSpec, {
+            actions: false,
+            renderer: 'svg',
+            width: 'container',
+          }).catch((error) => {
+            console.error('Error al renderizar un gráfico de Altair:', error);
+            element.textContent = `No se pudo mostrar el gráfico: ${error.message}`;
+            element.classList.add('altair-chart-error');
+          });
+        })
+      )
+    )
+    .catch((error) => {
+      console.error('Error al cargar Altair/Vega:', error);
+      charts.forEach(({ element }) => {
+        element.textContent = `No se pudo cargar el gráfico: ${error.message}`;
+        element.classList.add('altair-chart-error');
+      });
+    });
+}
 
 function createSvgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
@@ -108,14 +201,17 @@ function initIntroCollage() {
 
   mosaicEl.innerHTML = COLLAGE_TILES.map((tile) => {
     const transformStyle = tile.scale ? `; transform: scale(${tile.scale});` : '';
-    return `
-      <figure class="collage-tile">
-        <img
+    const imageMarkup = tile.src
+      ? `<img
           src="${tile.src}"
           alt=""
           referrerpolicy="no-referrer"
           style="object-position: ${tile.objectPosition}${transformStyle}"
-        />
+        />`
+      : '<div class="collage-tile-placeholder" aria-hidden="true">Imagen pendiente</div>';
+    return `
+      <figure class="collage-tile">
+        ${imageMarkup}
         <figcaption class="collage-era">${tile.caption}</figcaption>
       </figure>
     `;
@@ -1045,6 +1141,16 @@ function initCutEventsGallery() {
   const render = () => {
     grid.innerHTML = CUT_EVENTS_DATA.map((cut) => {
       const isActive = activeTitle === cut.title;
+      const imageMarkup = cut.imageSrc
+        ? `<img
+            src="${cut.imageSrc}"
+            alt="${cut.imageAlt}"
+            referrerpolicy="no-referrer"
+            style="object-position: ${cut.objectPosition || 'center'}"
+          />`
+        : `<div class="cut-photo-placeholder" role="img" aria-label="Imagen pendiente: ${cut.imageAlt}">
+            Imagen pendiente
+          </div>`;
       return `
         <button
           type="button"
@@ -1053,12 +1159,7 @@ function initCutEventsGallery() {
           aria-label="${cut.discipline} (${cut.delta}): ${cut.title}"
           data-cut-title="${cut.title}"
         >
-          <img
-            src="${cut.imageSrc}"
-            alt="${cut.imageAlt}"
-            referrerpolicy="no-referrer"
-            style="object-position: ${cut.objectPosition || 'center'}"
-          />
+          ${imageMarkup}
           <div class="cut-overlay">
             <div class="cut-overlay-top">
               <span class="cut-overlay-disc">${cut.discipline}</span>
@@ -1554,6 +1655,7 @@ function initPersonPopovers() {
    ========================================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
+  initAltairCharts();
   initIntroCollage();
   initMasthead();
   initScrollChoreography();
