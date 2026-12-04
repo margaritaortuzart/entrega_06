@@ -2531,6 +2531,12 @@ body.is-intro-locked {
   font-size: 12px;
 }
 
+.site-footer-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .back-to-top {
   color: var(--olympic-yellow);
   text-decoration: none;
