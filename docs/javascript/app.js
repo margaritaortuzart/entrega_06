@@ -243,9 +243,14 @@ function initIntroCollage() {
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     if (PREFERS_REDUCED_MOTION) {
+      if (runnerStage && runnerActor) {
+        runnerStage.hidden = false;
+        runnerActor.style.left = '50%';
+        renderRunnerSvg(runnerActor, Math.PI / 4);
+      }
       mosaicEl.style.transition = 'opacity 280ms ease';
       mosaicEl.style.opacity = '0';
-      window.setTimeout(completeIntro, 300);
+      window.setTimeout(completeIntro, 1400);
       return;
     }
 
