@@ -279,8 +279,8 @@ export const CUT_EVENTS_DATA = [
     delta: '−1 prueba',
     title: 'Prueba individual K-1 200 metros',
     description: 'Suprimida en París 2024 para reequilibrar plazas al sumar el kayak cross.',
-    imageSrc: './assets/vela_olimpiadas.avif',
-    imageAlt: 'Regatistas olímpicos compitiendo en embarcaciones a vela',
+    imageSrc: './assets/canotaje_olimpiadas.jpeg',
+    imageAlt: 'Equipo español masculino compitiendo en canotaje de velocidad',
     objectPosition: 'center 35%',
   },
   {
